@@ -1,11 +1,8 @@
-@preconcurrency import ModularDependencyContainer
+import ModularDependencyContainer
 
 extension AnimationExamples {
-    @DependencyRequirements([
-    ])
+    @DependencyRequirements([])
     public struct Dependencies: DependencyRequirements {
-        public func registerDependencies(in container: ModularDependencyContainer.DependencyContainer<Dependencies>) {
-            // Register any dependencies this module provides
-        }
+        public static func registerDependencies(in builder: inout DependencyBuilder<Self>) {}
     }
 }

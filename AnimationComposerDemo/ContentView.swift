@@ -29,6 +29,6 @@ struct ContentView: View {
 }
 
 #Preview {
-    let container = DependencyContainer<AppRoot>()
-    ContentView(appDependencies: container.buildChild(AppDependencies.self))
+    let dependencies = RootDependencyBuilder.buildChild(AppDependencies.self)
+    ContentView(appDependencies: dependencies)
 }

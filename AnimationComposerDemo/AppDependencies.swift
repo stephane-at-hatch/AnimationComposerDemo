@@ -9,5 +9,5 @@ import ModularDependencyContainer
 
 @DependencyRequirements([])
 public struct AppDependencies: DependencyRequirements {
-    public func registerDependencies(in container: DependencyContainer<AppDependencies>) { }
+    public static func registerDependencies(in builder: inout DependencyBuilder<Self>) {}
 }

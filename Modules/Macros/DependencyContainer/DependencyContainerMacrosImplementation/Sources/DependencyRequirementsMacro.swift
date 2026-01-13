@@ -148,8 +148,8 @@ public struct DependencyRequirementsMacro: MemberMacro {
         """
         members.append(DeclSyntax(stringLiteral: initSource))
 
-        // 3) requirements: [Requirement]
-        var reqBody = "\(vis)let requirements: [Requirement] = [\n"
+        // 3) static requirements: [Requirement]
+        var reqBody = "\(vis)static let requirements: [Requirement] = [\n"
         if let arrayExpr = requirementsArrayExpr {
             for element in arrayExpr.elements {
                 let exprSrc = element.expression.trimmedDescription
@@ -159,9 +159,9 @@ public struct DependencyRequirementsMacro: MemberMacro {
         reqBody += "]\n"
         members.append(DeclSyntax(stringLiteral: reqBody))
 
-        // 4) inputRequirements: [InputRequirement] (only if inputs were specified)
+        // 4) static inputRequirements: [InputRequirement] (only if inputs were specified)
         if !inputInfos.isEmpty {
-            var inputReqBody = "\(vis)let inputRequirements: [InputRequirement] = [\n"
+            var inputReqBody = "\(vis)static let inputRequirements: [InputRequirement] = [\n"
             if let arrayExpr = inputsArrayExpr {
                 for element in arrayExpr.elements {
                     let exprSrc = element.expression.trimmedDescription
@@ -172,7 +172,7 @@ public struct DependencyRequirementsMacro: MemberMacro {
             members.append(DeclSyntax(stringLiteral: inputReqBody))
         }
 
-        // 5) buildChild<T: Dependencies>(_:) -> T
+        // 5) buildChild<T: DependencyRequirements>(_:) -> T
         let buildChildSource = """
         \(vis)func buildChild<T: DependencyRequirements>(_ dependencyType: T.Type) -> T {
             container.buildChild(dependencyType)
@@ -180,7 +180,18 @@ public struct DependencyRequirementsMacro: MemberMacro {
         """
         members.append(DeclSyntax(stringLiteral: buildChildSource))
 
-        // 6) convenience accessors for dependencies
+        // 6) buildChild<T: DependencyRequirements>(_:configure:) -> T
+        let buildChildConfigureSource = """
+        \(vis)func buildChild<T: DependencyRequirements>(
+            _ dependencyType: T.Type,
+            configure: (inout DependencyBuilder<T>) -> Void
+        ) -> T {
+            container.buildChild(dependencyType, configure: configure)
+        }
+        """
+        members.append(DeclSyntax(stringLiteral: buildChildConfigureSource))
+
+        // 7) convenience accessors for dependencies
         var accessorsBody = ""
 
         for info in dependencyInfos {
@@ -212,26 +223,51 @@ public struct DependencyRequirementsMacro: MemberMacro {
             }
 
             let propertyType = isOptional ? "\(valueType)?" : valueType
-            let tryOperator = isOptional ? "try?" : "try!"
 
-            if let keyExpr {
-                accessorsBody += """
-                var \(propertyName): \(propertyType) {
-                    \(tryOperator) container.resolve(\(typeExpr), key: \(keyExpr))
+            if isOptional {
+                // Optional dependencies use try? with direct return
+                if let keyExpr {
+                    accessorsBody += """
+                    var \(propertyName): \(propertyType) {
+                        try? container.resolve(\(typeExpr), key: \(keyExpr))
+                    }
+
+                    """
+                } else {
+                    accessorsBody += """
+                    var \(propertyName): \(propertyType) {
+                        try? container.resolve(\(typeExpr))
+                    }
+
+                    """
                 }
-
-                """
             } else {
-                accessorsBody += """
-                var \(propertyName): \(propertyType) {
-                    \(tryOperator) container.resolve(\(typeExpr))
-                }
+                // Required dependencies use guard let + preconditionFailure for better error messages
+                if let keyExpr {
+                    accessorsBody += """
+                    var \(propertyName): \(propertyType) {
+                        guard let \(propertyName) = try? container.resolve(\(typeExpr), key: \(keyExpr)) else {
+                            preconditionFailure("Could not resolve dependency \(valueType) with key \(keyExpr)")
+                        }
+                        return \(propertyName)
+                    }
 
-                """
+                    """
+                } else {
+                    accessorsBody += """
+                    var \(propertyName): \(propertyType) {
+                        guard let \(propertyName) = try? container.resolve(\(typeExpr)) else {
+                            preconditionFailure("Could not resolve dependency \(valueType)")
+                        }
+                        return \(propertyName)
+                    }
+
+                    """
+                }
             }
         }
         
-        // 7) convenience accessors for inputs
+        // 8) convenience accessors for inputs
         for info in inputInfos {
             let valueType = info.valueType
             let typeExpr = info.typeExpr
@@ -248,7 +284,10 @@ public struct DependencyRequirementsMacro: MemberMacro {
             
             accessorsBody += """
             var \(propertyName): \(valueType) {
-                try! container.resolveInput(\(typeExpr))
+                guard let \(propertyName) = try? container.resolveInput(\(typeExpr)) else {
+                    preconditionFailure("Could not resolve input \(valueType)")
+                }
+                return \(propertyName)
             }
 
             """

@@ -6,7 +6,10 @@ import SwiftUI
 public struct DemoNutsBoltsView: View {
 
     // 3 segments = 4 stops, 2 seconds total
-    @State private var animationComposer = AnimationComposer.evenlySpaced(segmentCount: 3, totalDuration: 2)
+    @State private var animationComposer = AnimationComposer.evenlySpaced(
+        segmentCount: 3,
+        totalDuration: 2
+    )
 
     public init() {}
 
