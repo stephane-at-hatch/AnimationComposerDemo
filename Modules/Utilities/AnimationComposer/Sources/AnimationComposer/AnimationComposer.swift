@@ -67,7 +67,16 @@ public final class AnimationComposer {
         precondition(stops.count >= 2, "Must have at least 2 stops (start and end)")
         precondition(stops.first == 0, "First stop must be 0")
         precondition(stops.last == 1, "Last stop must be 1")
-        precondition(stops == stops.sorted(), "Stops must be in ascending order")
+        precondition(zip(stops, stops.dropFirst()).allSatisfy { $0 < $1 }, "Stops must be strictly ascending")
+        precondition(!segments.isEmpty, "Must have at least 1 segment")
+        precondition(totalDuration > 0, "Total duration must be positive")
+
+        for config in segments {
+            precondition(config.start >= 0 && config.end <= 1 && config.start < config.end,
+                         "Segment start/end must satisfy 0 <= start < end <= 1")
+            precondition(config.enter + config.exit <= 1,
+                         "Enter + exit cannot exceed 1.0")
+        }
 
         self.stops = stops
         self.totalDuration = totalDuration

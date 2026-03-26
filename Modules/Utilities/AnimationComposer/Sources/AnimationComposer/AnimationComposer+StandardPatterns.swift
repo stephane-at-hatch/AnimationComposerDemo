@@ -110,6 +110,7 @@ public extension AnimationComposer {
             cumulative += ratio / total
             stops.append(cumulative)
         }
+        stops[stops.count - 1] = 1.0
 
         let segmentCount = ratios.count
         let segments = (0..<segmentCount).map { index in
@@ -152,6 +153,7 @@ public extension AnimationComposer {
             cumulative += ratio / total
             stops.append(cumulative)
         }
+        stops[stops.count - 1] = 1.0
 
         return AnimationComposer(stops: stops, segments: configurations, totalDuration: totalDuration)
     }
